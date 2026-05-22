@@ -1,0 +1,149 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // Default-deny catch-all safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Primitive Helpers
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (request.auth.token.email == "siyamrahman1268@gmail.com" || request.auth.uid == "siyamrahman1268-admin-uid");
+    }
+
+    // Validation Blueprint for User Profiles
+    function isValidUser(data) {
+      return data.keys().hasAll(['uid', 'name', 'email'])
+        && data.uid == request.auth.uid
+        && data.name is string && data.name.size() <= 200
+        && data.email is string && data.email.size() <= 200
+        && (!data.keys().hasAny(['phone']) || (data.phone is string && data.phone.size() <= 30))
+        && (!data.keys().hasAny(['division']) || (data.division is string && data.division.size() <= 50))
+        && (!data.keys().hasAny(['district']) || (data.district is string && data.district.size() <= 50))
+        && (!data.keys().hasAny(['address']) || (data.address is string && data.address.size() <= 500))
+        && (!data.keys().hasAny(['role']) || (data.role is string && data.role.size() <= 50));
+    }
+
+    // Validation Blueprint for Orders
+    function isValidOrder(data) {
+      return data.keys().hasAll(['id', 'userId', 'items', 'payableAmount'])
+        && (data.userId == request.auth.uid || data.userId == "guest-anonymous" || data.userId.startsWith("guest-"))
+        && data.id is string && data.id.size() <= 128
+        && data.payableAmount is number && data.payableAmount >= 0
+        && data.items is list && data.items.size() > 0 && data.items.size() <= 50
+        && (!data.keys().hasAny(['subtotal']) || (data.subtotal is number && data.subtotal >= 0))
+        && (!data.keys().hasAny(['status']) || (data.status is string && data.status.size() <= 55))
+        && (!data.keys().hasAny(['paymentMethod']) || (data.paymentMethod is string && data.paymentMethod.size() <= 55))
+        && (!data.keys().hasAny(['division']) || (data.division is string && data.division.size() <= 55))
+        && (!data.keys().hasAny(['district']) || (data.district is string && data.district.size() <= 55))
+        && (!data.keys().hasAny(['shippingAddress']) || (data.shippingAddress is string && data.shippingAddress.size() <= 500));
+    }
+
+    // Validation Blueprint for Products
+    function isValidProduct(data) {
+      return data.keys().hasAll(['id', 'title', 'price', 'image', 'category'])
+        && data.id is string && data.id.size() <= 128
+        && data.title is string && data.title.size() <= 200
+        && data.price is number && data.price >= 0
+        && data.image is string && data.image.size() <= 1000
+        && data.category is string && data.category.size() <= 100
+        && (!data.keys().hasAny(['originalPrice']) || (data.originalPrice is number))
+        && (!data.keys().hasAny(['rating']) || (data.rating is number))
+        && (!data.keys().hasAny(['reviewsCount']) || (data.reviewsCount is number))
+        && (!data.keys().hasAny(['discount']) || (data.discount is number))
+        && (!data.keys().hasAny(['itemsLeft']) || (data.itemsLeft is number))
+        && (!data.keys().hasAny(['totalItems']) || (data.totalItems is number))
+        && (!data.keys().hasAny(['isFlashSale']) || (data.isFlashSale is bool))
+        && (!data.keys().hasAny(['isFreeShipping']) || (data.isFreeShipping is bool))
+        && (!data.keys().hasAny(['tag']) || (data.tag is string && data.tag.size() <= 50));
+    }
+
+    // Validation Blueprint for Reviews
+    function isValidReview(data) {
+      return data.keys().hasAll(['id', 'productId', 'userId', 'rating', 'comment', 'timestamp'])
+        && (data.userId == request.auth.uid || data.userId.startsWith("guest-"))
+        && data.id is string && data.id.size() <= 128
+        && data.productId is string && data.productId.size() <= 128
+        && data.rating is number && data.rating >= 1 && data.rating <= 5
+        && data.comment is string && data.comment.size() <= 2000
+        && data.timestamp is string && data.timestamp.size() <= 100
+        && (!data.keys().hasAny(['userName']) || (data.userName is string && data.userName.size() <= 200));
+    }
+
+    // Validation Blueprint for Announcements
+    function isValidAnnouncement(data) {
+      return data.keys().hasAll(['id', 'title', 'content', 'date'])
+        && data.id is string && data.id.size() <= 128
+        && data.title is string && data.title.size() <= 200
+        && data.content is string && data.content.size() <= 5000
+        && data.date is string && data.date.size() <= 100
+        && (!data.keys().hasAny(['author']) || (data.author is string && data.author.size() <= 100));
+    }
+
+    // User Profile matching rule
+    match /users/{userId} {
+      allow read: if isOwner(userId) || isAdmin();
+      allow create: if isOwner(userId) && isValidUser(request.resource.data);
+      allow update: if (
+          isOwner(userId) 
+          && isValidUser(request.resource.data)
+          && request.resource.data.uid == resource.data.uid
+          && (
+            !request.resource.data.keys().hasAny(['role']) 
+            || (resource.data.keys().hasAny(['role']) && request.resource.data.role == resource.data.role)
+            || (!resource.data.keys().hasAny(['role']) && request.resource.data.role == "Customer")
+          )
+        ) 
+        || isAdmin();
+      allow delete: if isAdmin();
+    }
+
+    // List all users for Admin control
+    match /users {
+      allow read, list: if isAdmin();
+    }
+
+    // Orders matching rule
+    match /orders/{orderId} {
+      allow read, list: if (isSignedIn() && (resource.data.userId == request.auth.uid || resource.data.userId.startsWith("guest-") || isAdmin())) || (orderId.size() <= 128 && isAdmin());
+      allow create: if (isSignedIn() || request.resource.data.userId.startsWith("guest-")) && isValidId(orderId) && isValidOrder(request.resource.data);
+      allow update: if isAdmin();
+      allow delete: if isAdmin();
+    }
+
+    // Products matching rule
+    match /products/{productId} {
+      allow read, list: if true;
+      allow create, update: if isAdmin() && isValidId(productId) && isValidProduct(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    // Reviews matching rule
+    match /reviews/{reviewId} {
+      allow read, list: if true;
+      allow create: if (isSignedIn() || request.resource.data.userId.startsWith("guest-")) && isValidId(reviewId) && isValidReview(request.resource.data);
+      allow update, delete: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+    }
+
+    // Announcements matching rule
+    match /seller_announcements/{announcementId} {
+      allow read, list: if true;
+      allow create, update: if isAdmin() && isValidId(announcementId) && isValidAnnouncement(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+  }
+}

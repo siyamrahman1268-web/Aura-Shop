@@ -1,0 +1,114 @@
+{
+  "entities": {
+    "User": {
+      "title": "User Profile",
+      "description": "Premium user profile state containing delivery addresses and verification details localized for Bangladesh.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "Authenticated Firebase User UID" },
+        "name": { "type": "string", "description": "Full name of the customer" },
+        "email": { "type": "string", "format": "email", "description": "Email address of the customer" },
+        "phone": { "type": "string", "description": "Verified phone number" },
+        "avatar": { "type": "string", "description": "URL to the user profile image" },
+        "division": { "type": "string", "description": "Bangladesh administrative Division (e.g. Dhaka, Chittagong, Sylhet)" },
+        "district": { "type": "string", "description": "Bangladesh administrative District within division" },
+        "address": { "type": "string", "description": "Detailed street address/Upazila" },
+        "role": { "type": "string", "description": "Assigned platform roles (e.g., Customer, Support, Moderator, Product Manager)" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Timestamp when this record was synchronized" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Timestamp of the last edit" }
+      },
+      "required": ["uid", "name", "email"]
+    },
+    "Order": {
+      "title": "Order History Record",
+      "description": "Purchase record tracked to specific user profile identifiers.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Unique Order ID string" },
+        "userId": { "type": "string", "description": "Purchasing user's UID" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Epoch/Server date of placement" },
+        "items": { "type": "array", "description": "Array of shopping items containing titles, prices, and quantities" },
+        "subtotal": { "type": "number", "description": "Original subtotal in BDT" },
+        "payableAmount": { "type": "number", "description": "Grand total after shipping rates" },
+        "paymentMethod": { "type": "string", "enum": ["bKash", "Nagad", "Rocket", "COD"], "description": "Selected localized gateway" },
+        "status": { "type": "string", "enum": ["Placed", "Dispatched", "Sorting Hub", "Out for Delivery", "Delivered"], "description": "Current logistics tracking phase" },
+        "division": { "type": "string", "description": "Delivery Division" },
+        "district": { "type": "string", "description": "Delivery District" },
+        "shippingAddress": { "type": "string", "description": "Full delivery street address" }
+      },
+      "required": ["id", "userId", "items", "payableAmount"]
+    },
+    "Product": {
+      "title": "Product Record",
+      "description": "Global custom product entry editable by administrators.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "ID string matching catalog or randomized" },
+        "title": { "type": "string", "description": "Name of the item" },
+        "price": { "type": "number", "description": "Base retail price in Taka" },
+        "originalPrice": { "type": "number", "description": "Standard list price before discounts" },
+        "rating": { "type": "number", "description": "Average calculated feedback score" },
+        "reviewsCount": { "type": "number", "description": "Total review counts cached" },
+        "image": { "type": "string", "description": "Main product image URL link" },
+        "category": { "type": "string", "description": "Unique category key reference" },
+        "discount": { "type": "number", "description": "Discount percentage integer" },
+        "itemsLeft": { "type": "number", "description": "Current flash sale stock remainder" },
+        "totalItems": { "type": "number", "description": "Initial inventory block sizing" },
+        "isFlashSale": { "type": "boolean", "description": "Participating flag" },
+        "isFreeShipping": { "type": "boolean", "description": "Delivery promotions waiver" },
+        "tag": { "type": "string", "description": "Ribbon micro label" }
+      },
+      "required": ["id", "title", "price", "image", "category"]
+    },
+    "Review": {
+      "title": "Product Review",
+      "description": "Star rating and comment reviews submitted for products.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Generated unique review document ID" },
+        "productId": { "type": "string", "description": "Referenced ID of the item being reviewed" },
+        "userId": { "type": "string", "description": "Reviewer's unique profile UID" },
+        "userName": { "type": "string", "description": "Display name of reviewer" },
+        "rating": { "type": "number", "description": "Product rating score 1 to 5 stars" },
+        "comment": { "type": "string", "description": "Comments left by reviewer" },
+        "timestamp": { "type": "string", "format": "date-time", "description": "Time the review was submitted" }
+      },
+      "required": ["id", "productId", "userId", "rating", "comment", "timestamp"]
+    },
+    "SellerAnnouncement": {
+      "title": "Seller Announcement Notice",
+      "description": "System broadcast information bulletins designed for sellers and operations logs.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Unique record tracking code" },
+        "title": { "type": "string", "description": "Title notice" },
+        "content": { "type": "string", "description": "Full information markdown narrative" },
+        "date": { "type": "string", "description": "Legible date of bulletin" },
+        "author": { "type": "string", "description": "Posting username/role" }
+      },
+      "required": ["id", "title", "content", "date"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "User custom states, billing divisions and delivery coordinates."
+    },
+    "/orders/{orderId}": {
+      "schema": "Order",
+      "description": "Customer purchase transaction records for history timelines."
+    },
+    "/products/{productId}": {
+      "schema": "Product",
+      "description": "Platform global customized inventory database matching schema."
+    },
+    "/reviews/{reviewId}": {
+      "schema": "Review",
+      "description": "Product-mapped individual comments and raw ratings."
+    },
+    "/seller_announcements/{announcementId}": {
+      "schema": "SellerAnnouncement",
+      "description": "Broadcasted operational dashboard bulletins"
+    }
+  }
+}

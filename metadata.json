@@ -1,0 +1,6 @@
+{
+  "name": "Aura Bangladesh",
+  "description": "A highly polished, premium e-commerce marketplace homepage with dynamic carousels, a flash sale countdown timer, wishlist & cart state managers, category menus, and a rich responsive layout.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
